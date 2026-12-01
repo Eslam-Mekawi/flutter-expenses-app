@@ -39,6 +39,9 @@ class _ExpensesPageState extends State<ExpensesPage> {
   /// All the expenses, as they are saved on the device.
   final List<Expense> _expenses = [];
 
+  /// The chosen category. null means "All".
+  String? _filter;
+
   /// true while we are still loading the saved expenses.
   bool _loading = true;
 
@@ -64,9 +67,11 @@ class _ExpensesPageState extends State<ExpensesPage> {
     await _storage.save(_expenses);
   }
 
-  /// The expenses we show now, newest first.
+  /// The expenses we show now: filtered by category, newest first.
   List<Expense> get _visible {
-    final list = List<Expense>.of(_expenses);
+    final list = _filter == null
+        ? List<Expense>.of(_expenses)
+        : _expenses.where((e) => e.category == _filter).toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
@@ -123,6 +128,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
           : Column(
               children: [
                 _buildTotalCard(visible),
+                _buildFilterRow(),
                 Expanded(child: _buildList(visible)),
               ],
             ),
@@ -159,11 +165,37 @@ class _ExpensesPageState extends State<ExpensesPage> {
                 children: [
                   Text('${visible.length} items',
                       style: theme.textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  Text(_filter ?? 'All categories',
+                      style: theme.textTheme.labelMedium),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// A row of buttons to choose a category, or All.
+  Widget _buildFilterRow() {
+    final options = <String?>[null, ...categories];
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        children: [
+          for (final option in options)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(option ?? 'All'),
+                selected: _filter == option,
+                onSelected: (_) => setState(() => _filter = option),
+              ),
+            ),
+        ],
       ),
     );
   }
