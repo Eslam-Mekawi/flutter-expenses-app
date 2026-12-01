@@ -1,0 +1,361 @@
+import 'package:flutter/material.dart';
+
+import 'expense.dart';
+import 'expense_storage.dart';
+
+void main() {
+  runApp(const ExpensesApp());
+}
+
+/// The root of the app: it sets the colors and opens the expenses screen.
+class ExpensesApp extends StatelessWidget {
+  const ExpensesApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'My Expenses',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        useMaterial3: true,
+      ),
+      home: const ExpensesPage(),
+    );
+  }
+}
+
+/// The main screen: a total for this month, a category filter and the list.
+class ExpensesPage extends StatefulWidget {
+  const ExpensesPage({super.key});
+
+  @override
+  State<ExpensesPage> createState() => _ExpensesPageState();
+}
+
+class _ExpensesPageState extends State<ExpensesPage> {
+  final ExpenseStorage _storage = ExpenseStorage();
+
+  /// All the expenses, as they are saved on the device.
+  final List<Expense> _expenses = [];
+
+  /// true while we are still loading the saved expenses.
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// Reads the saved expenses when the screen opens.
+  Future<void> _load() async {
+    final saved = await _storage.load();
+    setState(() {
+      _expenses
+        ..clear()
+        ..addAll(saved);
+      _loading = false;
+    });
+  }
+
+  /// Saves the list after every change.
+  Future<void> _save() async {
+    await _storage.save(_expenses);
+  }
+
+  /// The expenses we show now, newest first.
+  List<Expense> get _visible {
+    final list = List<Expense>.of(_expenses);
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
+  /// The total of the visible expenses that were spent this month.
+  double get _monthTotal {
+    final now = DateTime.now();
+    final thisMonth = _visible.where((e) => e.isSameMonth(now)).toList();
+    return totalOf(thisMonth);
+  }
+
+  /// Opens the small form, then adds the new expense to the list.
+  Future<void> _addExpense() async {
+    final result = await showDialog<Expense>(
+      context: context,
+      builder: (context) => const AddExpenseDialog(),
+    );
+    if (result == null) return;
+    setState(() => _expenses.add(result));
+    await _save();
+  }
+
+  /// Removes one expense and shows an Undo button for a few seconds.
+  void _delete(Expense expense) {
+    final index = _expenses.indexOf(expense);
+    setState(() => _expenses.remove(expense));
+    _save();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Deleted "${expense.title}"'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            setState(() => _expenses.insert(index, expense));
+            _save();
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _visible;
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Expenses')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addExpense,
+        icon: const Icon(Icons.add),
+        label: const Text('Add expense'),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                _buildTotalCard(visible),
+                Expanded(child: _buildList(visible)),
+              ],
+            ),
+    );
+  }
+
+  /// The card at the top that shows this month's total.
+  Widget _buildTotalCard(List<Expense> visible) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Card(
+        elevation: 0,
+        color: theme.colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('This month', style: theme.textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${formatMoney(_monthTotal)} $currency',
+                    style: theme.textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('${visible.length} items',
+                      style: theme.textTheme.labelLarge),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The list of expenses, or a short message when there is nothing to show.
+  Widget _buildList(List<Expense> visible) {
+    if (visible.isEmpty) return _buildEmpty();
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+      itemCount: visible.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final expense = visible[index];
+        return Dismissible(
+          key: ObjectKey(expense),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            decoration: BoxDecoration(
+              color: Colors.red.shade400,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.delete, color: Colors.white),
+          ),
+          onDismissed: (_) => _delete(expense),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: CircleAvatar(child: Text(_emojiFor(expense.category))),
+              title: Text(expense.title),
+              subtitle:
+                  Text('${expense.category} - ${formatDate(expense.date)}'),
+              trailing: Text(
+                '${formatMoney(expense.amount)} $currency',
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// The screen we show when the list is empty.
+  Widget _buildEmpty() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.receipt_long, size: 56, color: Colors.grey),
+          const SizedBox(height: 12),
+          Text('No expenses here yet', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          const Text('Tap "Add expense" to add the first one.'),
+        ],
+      ),
+    );
+  }
+
+  /// A small picture for each category, so the list is easy to read.
+  String _emojiFor(String category) {
+    switch (category) {
+      case 'Food':
+        return '🍔';
+      case 'Transport':
+        return '🚌';
+      case 'Home':
+        return '🏠';
+      case 'Health':
+        return '💊';
+      case 'Fun':
+        return '🎮';
+      default:
+        return '📦';
+    }
+  }
+}
+
+/// The small form we show to add a new expense.
+class AddExpenseDialog extends StatefulWidget {
+  const AddExpenseDialog({super.key});
+
+  @override
+  State<AddExpenseDialog> createState() => _AddExpenseDialogState();
+}
+
+class _AddExpenseDialogState extends State<AddExpenseDialog> {
+  final TextEditingController _title = TextEditingController();
+  final TextEditingController _amount = TextEditingController();
+  String _category = categories.first;
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  /// Opens the calendar so the user can pick another day.
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  /// Checks the two text fields, then closes the form and returns the expense.
+  void _submit() {
+    final title = _title.text.trim();
+    final amount = double.tryParse(_amount.text.trim());
+    if (title.isEmpty || amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Write a title and an amount bigger than 0')),
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      Expense(
+        title: title,
+        amount: amount,
+        category: _category,
+        date: _date,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New expense'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _title,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Title',
+                hintText: 'Lunch',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amount,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Amount',
+                suffixText: currency,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _category,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: categories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _category = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Text('Date:'),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _pickDate,
+                  icon: const Icon(Icons.calendar_today, size: 18),
+                  label: Text(formatDate(_date)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
+      ],
+    );
+  }
+}
