@@ -83,14 +83,23 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return totalOf(thisMonth);
   }
 
-  /// Opens the small form, then adds the new expense to the list.
-  Future<void> _addExpense() async {
+  /// Opens the small form to add a new expense, or to change one
+  /// when [index] is given.
+  Future<void> _showEditor({int? index}) async {
     final result = await showDialog<Expense>(
       context: context,
-      builder: (context) => const AddExpenseDialog(),
+      builder: (context) => AddExpenseDialog(
+        expense: index == null ? null : _expenses[index],
+      ),
     );
     if (result == null) return;
-    setState(() => _expenses.add(result));
+    setState(() {
+      if (index == null) {
+        _expenses.add(result); // a new expense
+      } else {
+        _expenses[index] = result; // replace the old values
+      }
+    });
     await _save();
   }
 
@@ -119,7 +128,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('My Expenses')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addExpense,
+        onPressed: () => _showEditor(),
         icon: const Icon(Icons.add),
         label: const Text('Add expense'),
       ),
@@ -225,6 +234,8 @@ class _ExpensesPageState extends State<ExpensesPage> {
           child: Card(
             margin: EdgeInsets.zero,
             child: ListTile(
+              // Tapping a row opens the same form with the old values.
+              onTap: () => _showEditor(index: _expenses.indexOf(expense)),
               leading: CircleAvatar(child: Text(_emojiFor(expense.category))),
               title: Text(expense.title),
               subtitle:
@@ -276,19 +287,36 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 }
 
-/// The small form we show to add a new expense.
+/// The small form we show to add a new expense, or to change one.
 class AddExpenseDialog extends StatefulWidget {
-  const AddExpenseDialog({super.key});
+  const AddExpenseDialog({super.key, this.expense});
+
+  /// When this is not null, the form starts with the old values
+  /// and we save the changes to that expense.
+  final Expense? expense;
 
   @override
   State<AddExpenseDialog> createState() => _AddExpenseDialogState();
 }
 
 class _AddExpenseDialogState extends State<AddExpenseDialog> {
-  final TextEditingController _title = TextEditingController();
-  final TextEditingController _amount = TextEditingController();
-  String _category = categories.first;
-  DateTime _date = DateTime.now();
+  late final TextEditingController _title;
+  late final TextEditingController _amount;
+  late String _category;
+  late DateTime _date;
+
+  @override
+  void initState() {
+    super.initState();
+    // Empty for a new expense, or the old values when we edit one.
+    final old = widget.expense;
+    _title = TextEditingController(text: old?.title ?? '');
+    _amount = TextEditingController(
+      text: old == null ? '' : formatMoney(old.amount),
+    );
+    _category = old?.category ?? categories.first;
+    _date = old?.date ?? DateTime.now();
+  }
 
   @override
   void dispose() {
@@ -332,7 +360,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('New expense'),
+      title: Text(widget.expense == null ? 'New expense' : 'Edit expense'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -386,7 +414,10 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Add')),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(widget.expense == null ? 'Add' : 'Save'),
+        ),
       ],
     );
   }
