@@ -41,4 +41,38 @@ void main() {
     expect(copy.category, 'Food');
     expect(copy.date, DateTime(2026, 12, 1));
   });
+
+  test('expensesInMonth keeps only the chosen month', () {
+    final items = [
+      Expense(
+          title: 'Lunch',
+          amount: 30,
+          category: 'Food',
+          date: DateTime(2026, 12, 1)),
+      Expense(
+          title: 'Bus',
+          amount: 10,
+          category: 'Transport',
+          date: DateTime(2026, 11, 30)),
+    ];
+    final december = expensesInMonth(items, DateTime(2026, 12, 15));
+    expect(december.length, 1);
+    expect(december.first.title, 'Lunch');
+  });
+
+  test('totalsByCategory adds the money of each category', () {
+    final items = [
+      Expense(title: 'Lunch', amount: 30, category: 'Food'),
+      Expense(title: 'Dinner', amount: 20, category: 'Food'),
+      Expense(title: 'Bus', amount: 10, category: 'Transport'),
+    ];
+    final totals = totalsByCategory(items);
+    expect(totals['Food'], 50);
+    expect(totals['Transport'], 10);
+    expect(totals['Health'], 0); // a category with no expenses stays at 0
+  });
+
+  test('monthName writes the month and the year', () {
+    expect(monthName(DateTime(2026, 12, 1)), 'December 2026');
+  });
 }
