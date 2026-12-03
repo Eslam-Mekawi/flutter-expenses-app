@@ -6,6 +6,7 @@ A small daily expenses tracker built with Flutter and Dart.
 
 - Add an expense with a title, amount, category and date
 - See the total you spent this month at the top
+- A monthly budget with a bar that turns red when you pass it
 - Tap an expense to edit it (title, amount, category or date)
 - Filter the list by category
 - A summary screen (chart button at the top) shows how much each category took this month
@@ -25,8 +26,9 @@ A small daily expenses tracker built with Flutter and Dart.
 - `lib/expense.dart`: the Expense model and small helpers (money and date text)
 - `lib/expense_storage.dart`: saving and loading the expenses on the device
 - `lib/summary_page.dart`: the screen that adds up this month by category
+- `lib/budget.dart`: saving and loading the monthly budget
 - `test/expense_test.dart`: unit tests for the model
 
 ## Status
 
-Practice project, work in progress. Next ideas: a monthly budget with a warning when it is close, and a simple chart of the last months.
+Practice project, work in progress. Next ideas: a chart of the last months, and a reminder to write the expenses every day.
