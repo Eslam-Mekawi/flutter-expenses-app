@@ -77,3 +77,40 @@ String formatDate(DateTime d) {
   final day = d.day.toString().padLeft(2, '0');
   return '${d.year}-$month-$day';
 }
+
+/// The name of the month, for example "December 2026".
+String monthName(DateTime d) {
+  const names = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  return '${names[d.month - 1]} ${d.year}';
+}
+
+/// The expenses that were spent in the same month as [month].
+List<Expense> expensesInMonth(List<Expense> list, DateTime month) {
+  return list.where((e) => e.isSameMonth(month)).toList();
+}
+
+/// Adds up the money of each category for the expenses in [list].
+/// Every category starts at 0, so the result always has all of them.
+Map<String, double> totalsByCategory(List<Expense> list) {
+  final result = <String, double>{};
+  for (final category in categories) {
+    result[category] = 0;
+  }
+  for (final expense in list) {
+    result[expense.category] = (result[expense.category] ?? 0) + expense.amount;
+  }
+  return result;
+}
