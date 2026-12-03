@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'expense.dart';
 import 'expense_storage.dart';
+import 'summary_page.dart';
 
 void main() {
   runApp(const ExpensesApp());
@@ -77,11 +78,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 
   /// The total of the visible expenses that were spent this month.
-  double get _monthTotal {
-    final now = DateTime.now();
-    final thisMonth = _visible.where((e) => e.isSameMonth(now)).toList();
-    return totalOf(thisMonth);
-  }
+  double get _monthTotal => totalOf(expensesInMonth(_visible, DateTime.now()));
 
   /// Opens the small form to add a new expense, or to change one
   /// when [index] is given.
@@ -126,7 +123,23 @@ class _ExpensesPageState extends State<ExpensesPage> {
   Widget build(BuildContext context) {
     final visible = _visible;
     return Scaffold(
-      appBar: AppBar(title: const Text('My Expenses')),
+      appBar: AppBar(
+        title: const Text('My Expenses'),
+        actions: [
+          // Opens the screen that adds up this month by category.
+          IconButton(
+            icon: const Icon(Icons.pie_chart),
+            tooltip: 'This month',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => SummaryPage(expenses: _expenses),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showEditor(),
         icon: const Icon(Icons.add),
