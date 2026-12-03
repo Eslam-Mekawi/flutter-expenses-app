@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'budget.dart';
 import 'expense.dart';
 import 'expense_storage.dart';
 import 'summary_page.dart';
@@ -37,6 +38,12 @@ class ExpensesPage extends StatefulWidget {
 class _ExpensesPageState extends State<ExpensesPage> {
   final ExpenseStorage _storage = ExpenseStorage();
 
+  /// Handles saving and loading the monthly budget.
+  final BudgetStorage _budgetStorage = BudgetStorage();
+
+  /// The budget for one month. 0 means no budget is set.
+  double _budget = 0;
+
   /// All the expenses, as they are saved on the device.
   final List<Expense> _expenses = [];
 
@@ -55,10 +62,12 @@ class _ExpensesPageState extends State<ExpensesPage> {
   /// Reads the saved expenses when the screen opens.
   Future<void> _load() async {
     final saved = await _storage.load();
+    final budget = await _budgetStorage.load();
     setState(() {
       _expenses
         ..clear()
         ..addAll(saved);
+      _budget = budget;
       _loading = false;
     });
   }
@@ -66,6 +75,44 @@ class _ExpensesPageState extends State<ExpensesPage> {
   /// Saves the list after every change.
   Future<void> _save() async {
     await _storage.save(_expenses);
+  }
+
+  /// Asks for the monthly budget and saves it.
+  /// An empty answer or 0 removes the budget.
+  Future<void> _editBudget() async {
+    final controller = TextEditingController(
+      text: _budget == 0 ? '' : formatMoney(_budget),
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Monthly budget'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Amount',
+            suffixText: currency,
+            hintText: '0 removes the budget',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result == null) return;
+    final value = double.tryParse(result.trim()) ?? 0;
+    setState(() => _budget = value < 0 ? 0 : value);
+    await _budgetStorage.save(_budget);
   }
 
   /// The expenses we show now: filtered by category, newest first.
@@ -157,9 +204,11 @@ class _ExpensesPageState extends State<ExpensesPage> {
     );
   }
 
-  /// The card at the top that shows this month's total.
+  /// The card at the top: this month's total, and the budget under it.
   Widget _buildTotalCard(List<Expense> visible) {
     final theme = Theme.of(context);
+    final spent = _monthTotal;
+    final over = _budget > 0 && spent > _budget;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       child: Card(
@@ -167,31 +216,70 @@ class _ExpensesPageState extends State<ExpensesPage> {
         color: theme.colorScheme.primaryContainer,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('This month', style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${formatMoney(_monthTotal)} $currency',
-                    style: theme.textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('This month', style: theme.textTheme.labelLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${formatMoney(spent)} $currency',
+                        style: theme.textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('${visible.length} items',
+                          style: theme.textTheme.labelLarge),
+                      const SizedBox(height: 4),
+                      Text(_filter ?? 'All categories',
+                          style: theme.textTheme.labelMedium),
+                    ],
                   ),
                 ],
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('${visible.length} items',
-                      style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  Text(_filter ?? 'All categories',
-                      style: theme.textTheme.labelMedium),
-                ],
-              ),
+              const SizedBox(height: 12),
+              if (_budget > 0) ...[
+                // How much of the budget is already spent.
+                LinearProgressIndicator(
+                  value: (spent / _budget).clamp(0.0, 1.0),
+                  minHeight: 8,
+                  color: over ? Colors.red : null,
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        over
+                            ? 'Over the budget by ${formatMoney(spent - _budget)} $currency'
+                            : '${formatMoney(spent)} of ${formatMoney(_budget)} $currency',
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _editBudget,
+                      child: const Text('Change'),
+                    ),
+                  ],
+                ),
+              ] else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _editBudget,
+                    icon: const Icon(Icons.savings, size: 18),
+                    label: const Text('Set a monthly budget'),
+                  ),
+                ),
             ],
           ),
         ),
