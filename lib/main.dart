@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'budget.dart';
 import 'expense.dart';
 import 'expense_storage.dart';
+import 'history_page.dart';
 import 'summary_page.dart';
 
 void main() {
@@ -181,6 +182,18 @@ class _ExpensesPageState extends State<ExpensesPage> {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (context) => SummaryPage(expenses: _expenses),
+                ),
+              );
+            },
+          ),
+          // Opens the screen with the last six months.
+          IconButton(
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Last months',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => HistoryPage(expenses: _expenses),
                 ),
               );
             },
