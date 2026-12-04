@@ -75,4 +75,24 @@ void main() {
   test('monthName writes the month and the year', () {
     expect(monthName(DateTime(2026, 12, 1)), 'December 2026');
   });
+
+  test('lastMonths gives the newest month first and keeps the empty ones', () {
+    final items = [
+      Expense(
+          title: 'Lunch',
+          amount: 30,
+          category: 'Food',
+          date: DateTime(2026, 12, 2)),
+      Expense(
+          title: 'Bus',
+          amount: 10,
+          category: 'Transport',
+          date: DateTime(2026, 10, 5)),
+    ];
+    final months = lastMonths(items, DateTime(2026, 12, 15), 3);
+    expect(months.length, 3);
+    expect(months.first.total, 30);
+    expect(months[1].total, 0); // November had no expenses
+    expect(months.last.total, 10);
+  });
 }
