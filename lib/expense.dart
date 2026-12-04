@@ -114,3 +114,29 @@ Map<String, double> totalsByCategory(List<Expense> list) {
   }
   return result;
 }
+
+/// One month and the money that was spent in it.
+class MonthTotal {
+  MonthTotal({required this.month, required this.total});
+
+  /// The first day of the month.
+  final DateTime month;
+
+  /// The money spent in that month.
+  final double total;
+}
+
+/// The money of the last [count] months, the newest month first.
+/// A month without expenses comes back with a total of 0.
+List<MonthTotal> lastMonths(List<Expense> list, DateTime now, int count) {
+  final result = <MonthTotal>[];
+  for (var i = 0; i < count; i++) {
+    // DateTime also goes to the year before when the month is 0 or less.
+    final month = DateTime(now.year, now.month - i, 1);
+    result.add(MonthTotal(
+      month: month,
+      total: totalOf(expensesInMonth(list, month)),
+    ));
+  }
+  return result;
+}
