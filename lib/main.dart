@@ -232,30 +232,38 @@ class _ExpensesPageState extends State<ExpensesPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Both halves can shrink, so the money and the count always
+              // fit next to each other, even on a narrow screen.
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('This month', style: theme.textTheme.labelLarge),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${formatMoney(spent)} $currency',
-                        style: theme.textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('This month', style: theme.textTheme.labelLarge),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${formatMoney(spent)} $currency',
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('${visible.length} items',
-                          style: theme.textTheme.labelLarge),
-                      const SizedBox(height: 4),
-                      Text(_filter ?? 'All categories',
-                          style: theme.textTheme.labelMedium),
-                    ],
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('${visible.length} items',
+                            style: theme.textTheme.labelLarge,
+                            textAlign: TextAlign.end),
+                        const SizedBox(height: 4),
+                        Text(_filter ?? 'All categories',
+                            style: theme.textTheme.labelMedium,
+                            textAlign: TextAlign.end),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -301,22 +309,21 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 
   /// A row of buttons to choose a category, or All.
+  /// The chips wrap onto a second line on a narrow screen, so the last one is
+  /// never cut off at the right edge.
   Widget _buildFilterRow() {
     final options = <String?>[null, ...categories];
-    return SizedBox(
-      height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
           for (final option in options)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(option ?? 'All'),
-                selected: _filter == option,
-                onSelected: (_) => setState(() => _filter = option),
-              ),
+            ChoiceChip(
+              label: Text(option ?? 'All'),
+              selected: _filter == option,
+              onSelected: (_) => setState(() => _filter = option),
             ),
         ],
       ),
@@ -369,15 +376,19 @@ class _ExpensesPageState extends State<ExpensesPage> {
   /// The screen we show when the list is empty.
   Widget _buildEmpty() {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.receipt_long, size: 56, color: Colors.grey),
-          const SizedBox(height: 12),
-          Text('No expenses here yet', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          const Text('Tap "Add expense" to add the first one.'),
-        ],
+      // Scrollable, so the message still fits on a short screen.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.receipt_long, size: 56, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text('No expenses here yet',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            const Text('Tap "Add expense" to add the first one.'),
+          ],
+        ),
       ),
     );
   }
