@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'budget.dart';
 import 'expense.dart';
@@ -510,7 +510,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _category,
+              initialValue: _category,
               decoration: const InputDecoration(labelText: 'Category'),
               items: categories
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
