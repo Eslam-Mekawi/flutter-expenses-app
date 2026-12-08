@@ -375,19 +375,23 @@ class _ExpensesPageState extends State<ExpensesPage> {
 
   /// The screen we show when the list is empty.
   Widget _buildEmpty() {
-    return Center(
-      // Scrollable, so the message still fits on a short screen.
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.receipt_long, size: 56, color: Colors.grey),
-            const SizedBox(height: 12),
-            Text('No expenses here yet',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            const Text('Tap "Add expense" to add the first one.'),
-          ],
+    // The bottom padding keeps the hint clear of the Add button.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 88),
+      child: Center(
+        // Scrollable, so the message still fits on a short screen.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.receipt_long, size: 56, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text('No expenses here yet',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              const Text('Tap "Add expense" to add the first one.'),
+            ],
+          ),
         ),
       ),
     );
